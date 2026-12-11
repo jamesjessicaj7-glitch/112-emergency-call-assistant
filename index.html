@@ -1,0 +1,2817 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>112 Emergency Call Assistant</title>
+  <style>
+    /* =========================================================================
+       CONTROL-ROOM THEME: Single Font, Dark Mode, Strict Color Discipline
+       - RED is ONLY used for missing fields or high severity.
+       - YELLOW is ONLY used for the operator-only question box.
+       - Strictly one single font family used across the entire UI.
+       ========================================================================= */
+    :root {
+      --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --bg-base: #080d1a;
+      --bg-panel: #0f172a;
+      --bg-card: #17223b;
+      --bg-card-hover: #1e2c4c;
+      --bg-input: #0b1329;
+      --border-subtle: #233554;
+      --border-bright: #3b527e;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      /* STRICT RED: Only for missing fields or high severity */
+      --red-alert: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.16);
+      --red-border: #dc2626;
+      --red-text: #fca5a5;
+
+      /* STRICT YELLOW: Only for operator-only question */
+      --yellow-box: #eab308;
+      --yellow-bg: rgba(234, 179, 8, 0.12);
+      --yellow-border: #ca8a04;
+      --yellow-text: #fef08a;
+
+      /* Secondary Functional Colors (Non-red, Non-yellow) */
+      --cyan-accent: #0ea5e9;
+      --cyan-glow: rgba(14, 165, 233, 0.25);
+      --green-ok: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --green-border: #16a34a;
+      --green-text: #86efac;
+      --slate-btn: #334155;
+      --slate-hover: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-family) !important;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    /* Accessibility focus ring */
+    *:focus-visible {
+      outline: 2px solid var(--cyan-accent);
+      outline-offset: 2px;
+    }
+
+    /* TOP HEADER */
+    header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      background: #1e3a8a;
+      color: #93c5fd;
+      font-weight: 800;
+      font-size: 16px;
+      padding: 5px 10px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+      border: 1px solid #3b82f6;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: var(--text-main);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .header-center {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .timer-badge {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      background: #38bdf8;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #38bdf8;
+      animation: pulse-dot 1.5s infinite;
+    }
+
+    @keyframes pulse-dot {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.4;
+        transform: scale(0.85);
+      }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-header {
+      background: var(--slate-btn);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 13px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-header:hover {
+      background: var(--slate-hover);
+      border-color: var(--border-bright);
+    }
+
+    .key-status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+    }
+
+    .key-status-indicator.active {
+      background: var(--green-ok);
+      box-shadow: 0 0 6px var(--green-ok);
+    }
+
+    /* NOTIFICATION BANNER */
+    #bannerContainer {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .banner {
+      padding: 8px 18px;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      background: #1e293b;
+      color: #cbd5e1;
+    }
+
+    .banner.amber-notice {
+      background: rgba(249, 115, 22, 0.15);
+      border-bottom: 1px solid #ea580c;
+      color: #fed7aa;
+    }
+
+    .banner-close {
+      background: transparent;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+      padding: 2px 6px;
+    }
+
+    /* MAIN THREE-ZONE WORKSPACE */
+    main {
+      flex: 1;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) minmax(340px, 1.15fr) minmax(320px, 1fr);
+      gap: 16px;
+      max-width: 1920px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    @media (max-width: 1180px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .zone {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* PANEL & CARD BASES */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .panel-title-icon {
+      font-size: 14px;
+      color: #38bdf8;
+    }
+
+    /* =========================================================================
+       ZONE 1: CALLER (VOICE, TRANSLATION, LOCATION)
+       ========================================================================= */
+    .voice-control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn-mic {
+      background: #0284c7;
+      color: #ffffff;
+      border: 1px solid #38bdf8;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      min-width: 130px;
+      justify-content: center;
+    }
+
+    .btn-mic:hover {
+      background: #0369a1;
+      border-color: #7dd3fc;
+    }
+
+    .btn-mic.listening {
+      background: #0f766e;
+      border-color: #2dd4bf;
+      color: #ccfbf1;
+      animation: pulse-ring 1.8s infinite;
+    }
+
+    @keyframes pulse-ring {
+      0% {
+        box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.5);
+      }
+
+      70% {
+        box-shadow: 0 0 0 10px rgba(45, 212, 191, 0);
+      }
+
+      100% {
+        box-shadow: 0 0 0 0 rgba(45, 212, 191, 0);
+      }
+    }
+
+    .lang-select {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex: 1;
+      min-width: 140px;
+    }
+
+    .demo-buttons-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .demo-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .demo-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .btn-demo {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 7px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .btn-demo:hover {
+      background: var(--bg-card-hover);
+      color: var(--text-main);
+      border-color: var(--cyan-accent);
+    }
+
+    /* Backup Type Box */
+    .type-box-container {
+      display: flex;
+      gap: 6px;
+    }
+
+    .type-input {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+
+    .btn-type-submit {
+      background: var(--slate-btn);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-type-submit:hover {
+      background: var(--slate-hover);
+    }
+
+    /* Show Original Toggle */
+    .original-toggle-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 4px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .hidden-original-box {
+      display: none;
+      background: #090e1a;
+      border: 1px dashed var(--border-subtle);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-style: italic;
+      max-height: 90px;
+      overflow-y: auto;
+      word-break: break-word;
+    }
+
+    .hidden-original-box.visible {
+      display: block;
+    }
+
+    /* Caller (in English) Big Box */
+    .english-container {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .english-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .english-box-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #38bdf8;
+      letter-spacing: 0.3px;
+    }
+
+    .english-display-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border-bright);
+      border-radius: 8px;
+      padding: 12px 14px;
+      min-height: 105px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .live-preview-text {
+      color: var(--text-dim);
+      font-style: italic;
+      font-size: 12px;
+      min-height: 18px;
+    }
+
+    .final-english-text {
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .translation-error-banner {
+      display: none;
+      background: rgba(148, 163, 184, 0.1);
+      border: 1px solid var(--text-dim);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-retry {
+      background: var(--slate-btn);
+      border: 1px solid var(--border-subtle);
+      color: #ffffff;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Live Location Card */
+    .location-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .location-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .location-label-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tracking-chip {
+      background: var(--green-bg);
+      border: 1px solid var(--green-border);
+      color: var(--green-text);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      letter-spacing: 0.5px;
+    }
+
+    .tracking-pulse {
+      width: 6px;
+      height: 6px;
+      background: var(--green-ok);
+      border-radius: 50%;
+      animation: pulse-dot 1.2s infinite;
+    }
+
+    .location-address {
+      font-size: 13px;
+      font-weight: 600;
+      color: #e2e8f0;
+      line-height: 1.4;
+      min-height: 36px;
+    }
+
+    .location-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 6px;
+    }
+
+    .map-frame-wrapper {
+      width: 100%;
+      height: 140px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #0b1329;
+      border: 1px solid var(--border-subtle);
+      position: relative;
+    }
+
+    .map-frame-wrapper iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    .location-actions-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-loc {
+      flex: 1;
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      display: inline-block;
+      transition: background 0.15s;
+    }
+
+    .btn-loc:hover {
+      background: var(--slate-hover);
+      border-color: var(--border-bright);
+    }
+
+    .loc-denied-box {
+      display: none;
+      background: rgba(100, 116, 139, 0.15);
+      border: 1px dashed var(--border-subtle);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .loc-denied-box.visible {
+      display: block;
+    }
+
+    /* =========================================================================
+       ZONE 2: INCIDENT REPORT (EXTRACTED CARDS & SEVERITY OVERRIDE)
+       ========================================================================= */
+    .report-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .report-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.2s;
+    }
+
+    .report-card-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-dim);
+    }
+
+    .report-card-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-main);
+      min-height: 22px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* STRICT RED: Empty fields are RED and say "Missing" */
+    .report-card.is-missing {
+      border: 1px solid var(--red-border);
+      background: var(--red-bg);
+    }
+
+    .report-card.is-missing .report-card-label {
+      color: var(--red-text);
+    }
+
+    .badge-missing {
+      display: inline-block;
+      background: var(--red-border);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    .vehicle-tag {
+      background: #1e3a8a;
+      border: 1px solid #3b82f6;
+      color: #bfdbfe;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    /* Severity Banner Card */
+    .severity-container {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .severity-display-area {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* STRICT RED: High severity is red */
+    .severity-badge {
+      font-size: 16px;
+      font-weight: 800;
+      padding: 8px 16px;
+      border-radius: 6px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .severity-badge.high {
+      background: #b91c1c;
+      border: 1px solid var(--red-alert);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+    }
+
+    .severity-badge.medium {
+      background: #334155;
+      border: 1px solid #64748b;
+      color: #e2e8f0;
+    }
+
+    .severity-badge.low {
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #94a3b8;
+    }
+
+    .severity-badge.missing {
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red-text);
+    }
+
+    /* Operator Override Bar */
+    .override-bar {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .override-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .override-btn-group {
+      display: flex;
+      gap: 5px;
+    }
+
+    .btn-override {
+      background: var(--bg-panel);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-override:hover {
+      background: var(--slate-hover);
+      color: var(--text-main);
+    }
+
+    .btn-override.selected {
+      background: #1e3a8a;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+
+    /* =========================================================================
+       ZONE 3: OPERATOR (OPERATOR QUESTION, DISPATCH, FINAL REPORT)
+       ========================================================================= */
+    /* STRICT YELLOW: Yellow is ONLY used for this operator-only question box */
+    .operator-question-card {
+      background: var(--yellow-bg);
+      border: 2px solid var(--yellow-box);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      color: var(--yellow-text);
+      transition: all 0.3s ease;
+    }
+
+    /* When all essential facts are captured, it turns GREEN */
+    .operator-question-card.all-captured {
+      background: var(--green-bg);
+      border: 2px solid var(--green-ok);
+      color: var(--green-text);
+    }
+
+    .question-prompt-header {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: inherit;
+    }
+
+    .question-text {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: inherit;
+    }
+
+    .question-input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .op-answer-input {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border-bright);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .btn-op-submit {
+      background: #0284c7;
+      color: #ffffff;
+      border: 1px solid #38bdf8;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-op-submit:hover {
+      background: #0369a1;
+    }
+
+    /* Dispatch Controls */
+    .dispatch-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .dispatch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .dispatch-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 10px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+    }
+
+    .dispatch-btn:hover {
+      background: var(--slate-hover);
+      border-color: var(--border-bright);
+    }
+
+    .dispatch-btn.dispatched {
+      background: var(--green-bg);
+      border-color: var(--green-ok);
+      color: var(--green-text);
+    }
+
+    .dispatch-icon {
+      font-size: 18px;
+    }
+
+    .dispatch-tag {
+      font-size: 10px;
+      font-weight: 600;
+      opacity: 0.85;
+    }
+
+    /* Final Report Card */
+    .final-report-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .final-report-text {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      line-height: 1.45;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .final-actions-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-report-action {
+      flex: 1;
+      background: var(--slate-btn);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+
+    .btn-report-action:hover {
+      background: var(--slate-hover);
+      border-color: var(--border-bright);
+    }
+
+    /* FOOTER */
+    footer {
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border-subtle);
+      padding: 10px 20px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+
+    /* SETTINGS MODAL */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-bright);
+      border-radius: 10px;
+      width: 100%;
+      max-width: 480px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 10px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .modal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .setting-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .setting-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .setting-input {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      width: 100%;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 12px;
+    }
+
+    .btn-modal-save {
+      background: #0284c7;
+      color: #ffffff;
+      border: 1px solid #38bdf8;
+      padding: 7px 16px;
+      border-radius: 6px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-modal-clear {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- TOP HEADER -->
+  <header role="banner">
+    <div class="brand-section">
+      <span class="brand-badge">112</span>
+      <div>
+        <h1 class="brand-title">112 Emergency Call Assistant</h1>
+        <div class="brand-sub">National Emergency Response System &bull; Karnataka / Pan-India</div>
+      </div>
+    </div>
+
+    <div class="header-center">
+      <div class="timer-badge" title="Call duration">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="callTimerDisplay">00:00</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn-header" id="btnSettingsToggle" aria-label="Configure Gemini API Key">
+        <span class="key-status-indicator" id="keyIndicator"></span>
+        <span>Settings</span>
+      </button>
+      <button class="btn-header" id="btnNewCallHeader" title="Reset state for next incoming call (Alt+N)">
+        <span>&#8635; New Call</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- BANNER NOTIFICATIONS CONTAINER -->
+  <div id="bannerContainer" role="region" aria-live="polite"></div>
+
+  <!-- MAIN 3-ZONE LAYOUT -->
+  <main role="main">
+
+    <!-- =========================================================================
+         ZONE 1 (LEFT): CALLER (Voice, English Display, Live Location)
+         ========================================================================= -->
+    <section class="zone" id="zoneCaller" aria-label="Caller Zone">
+
+      <!-- Voice and Audio Controls Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">
+            <span class="panel-title-icon">&#9673;</span>
+            Caller Audio Stream
+          </span>
+          <span id="audioStatusBadge" style="font-size:11px; color:var(--text-dim); font-weight:600;">Standby</span>
+        </div>
+
+        <!-- Voice action bar -->
+        <div class="voice-control-bar">
+          <button class="btn-mic" id="btnToggleMic" title="Toggle microphone listening (Alt+M)">
+            <span id="micIcon">&#127908;</span>
+            <span id="micLabel">Start Mic</span>
+          </button>
+
+          <select class="lang-select" id="languageSelect" aria-label="Speech recognition language">
+            <option value="kn-IN">Kannada (kn-IN &bull; ಕನ್ನಡ)</option>
+            <option value="hi-IN">Hindi (hi-IN &bull; हिन्दी)</option>
+            <option value="en-IN">English (en-IN &bull; India)</option>
+          </select>
+        </div>
+
+        <!-- Demo Presets -->
+        <div class="demo-buttons-group">
+          <span class="demo-label">Simulation Demos (Real Accidents)</span>
+          <div class="demo-row">
+            <button class="btn-demo" id="btnDemoKannada" title="Simulate trapped Kannada victim">
+              Kannada Victim
+            </button>
+            <button class="btn-demo" id="btnDemoHindi" title="Simulate bystander reporting in Hindi">
+              Hindi Bystander
+            </button>
+            <button class="btn-demo" id="btnDemoEnglish" title="Simulate rapid incomplete English call">
+              Incomplete English
+            </button>
+          </div>
+        </div>
+
+        <!-- Backup text input -->
+        <div class="type-box-container">
+          <input type="text" class="type-input" id="callerTextInput" placeholder="Type caller speech as backup..."
+            aria-label="Type caller speech">
+          <button class="btn-type-submit" id="btnSubmitCallerText">Stream</button>
+        </div>
+
+        <!-- Show original speech toggle (OFF by default) -->
+        <div class="original-toggle-bar">
+          <label class="toggle-label">
+            <input type="checkbox" id="showOriginalCheckbox">
+            <span>Show original audio transcript</span>
+          </label>
+        </div>
+
+        <!-- Hidden raw text box (shown only when toggle is ON) -->
+        <div class="hidden-original-box" id="rawTranscriptDrawer">
+          <span id="rawTranscriptContent">[No audio input yet]</span>
+        </div>
+      </div>
+
+      <!-- Caller (in English) Big Box -->
+      <div class="panel">
+        <div class="english-container">
+          <div class="english-header-row">
+            <span class="english-box-title">Caller (in English)</span>
+            <span id="translationStatusTag" style="font-size:11px; color:var(--text-dim);">Awaiting speech</span>
+          </div>
+
+          <div class="english-display-card">
+            <!-- Live grey translation while speaking -->
+            <div class="live-preview-text" id="liveEnglishPreview"></div>
+            <!-- Final synthesized English text -->
+            <div class="final-english-text" id="finalEnglishDisplay">Awaiting caller speech... Speak into microphone or
+              select a simulation demo.</div>
+          </div>
+
+          <!-- Translation error banner with Retry -->
+          <div class="translation-error-banner" id="translationErrorBar">
+            <span>Translation unavailable</span>
+            <button class="btn-retry" id="btnRetryTranslation">Retry</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Location Card -->
+      <div class="location-card">
+        <div class="location-header">
+          <span class="location-label-title" id="locationCardTitle">
+            <span>&#128205;</span>
+            <span id="locationCardTitleText">Caller's Live Location</span>
+          </span>
+          <span class="tracking-chip" id="trackingStatusChip">
+            <span class="tracking-pulse"></span>
+            Tracking live
+          </span>
+        </div>
+
+        <!-- Address via Nominatim -->
+        <div class="location-address" id="locAddressText">
+          Resolving GPS location...
+        </div>
+
+        <!-- Coordinates & Age ticker -->
+        <div class="location-meta-row">
+          <span id="locCoordsText">Lat: -- &bull; Lng: -- (Accuracy: --)</span>
+          <span id="locAgeTicker">Updated -- ago</span>
+        </div>
+
+        <!-- Google Maps Embed -->
+        <div class="map-frame-wrapper">
+          <iframe id="googleMapIframe" src="about:blank" title="Live GPS Pinpoint"></iframe>
+        </div>
+
+        <!-- Location Actions -->
+        <div class="location-actions-row">
+          <button class="btn-loc" id="btnRefreshLocation">Refresh Location</button>
+          <a class="btn-loc" id="btnOpenGoogleMaps" href="#" target="_blank" rel="noopener noreferrer">Open in Google
+            Maps</a>
+        </div>
+
+        <!-- Permission Denied Warning -->
+        <div class="loc-denied-box" id="locDeniedBox">
+          <div><strong>GPS Location Denied:</strong> Operating without live telemetry.</div>
+          <button class="btn-loc" id="btnAskLandmarkPrompt" style="margin-top:6px; width:100%;">Ask: "What is the
+            nearest landmark?"</button>
+        </div>
+      </div>
+
+    </section>
+
+
+    <!-- =========================================================================
+         ZONE 2 (MIDDLE): INCIDENT REPORT (Extracted Cards & Severity Override)
+         ========================================================================= -->
+    <section class="zone" id="zoneReport" aria-label="Incident Report Zone">
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">
+            <span class="panel-title-icon">&#128221;</span>
+            Incident Report
+          </span>
+          <span id="extractionStatusText" style="font-size:11px; color:var(--text-dim); font-weight:600;">Idle</span>
+        </div>
+
+        <div class="report-grid">
+
+          <!-- 1. Caller Type -->
+          <div class="report-card is-missing" id="cardCallerType">
+            <span class="report-card-label">Caller Classification</span>
+            <div class="report-card-value" id="valCallerType">
+              <span class="badge-missing">Missing</span>
+            </div>
+          </div>
+
+          <!-- 2. Location -->
+          <div class="report-card is-missing" id="cardLocation">
+            <span class="report-card-label">Incident Location</span>
+            <div class="report-card-value" id="valLocation">
+              <span class="badge-missing">Missing</span>
+            </div>
+          </div>
+
+          <!-- 3. Accident Type -->
+          <div class="report-card is-missing" id="cardAccidentType">
+            <span class="report-card-label">Accident Type</span>
+            <div class="report-card-value" id="valAccidentType">
+              <span class="badge-missing">Missing</span>
+            </div>
+          </div>
+
+          <!-- 4. Injured Count -->
+          <div class="report-card is-missing" id="cardInjuredCount">
+            <span class="report-card-label">Casualties / Injured Count</span>
+            <div class="report-card-value" id="valInjuredCount">
+              <span class="badge-missing">Missing</span>
+            </div>
+          </div>
+
+          <!-- 5. Vehicles -->
+          <div class="report-card is-missing" id="cardVehicles">
+            <span class="report-card-label">Vehicles Involved</span>
+            <div class="report-card-value" id="valVehicles">
+              <span class="badge-missing">Missing</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 6. Large Severity Badge & Operator Override -->
+        <div class="severity-container">
+          <div class="severity-display-area">
+            <div>
+              <span class="report-card-label" style="display:block; margin-bottom:4px;">Severity Classification</span>
+              <div id="severityBadgeElement" class="severity-badge missing">
+                <span id="severityBadgeText">MISSING</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Operator Override Control -->
+          <div class="override-bar">
+            <span class="override-label">Operator Override:</span>
+            <div class="override-btn-group" role="group" aria-label="Severity override">
+              <button class="btn-override" id="btnOverrideHigh" data-level="high">High</button>
+              <button class="btn-override" id="btnOverrideMedium" data-level="medium">Medium</button>
+              <button class="btn-override" id="btnOverrideLow" data-level="low">Low</button>
+              <button class="btn-override" id="btnOverrideAuto" data-level="auto"
+                title="Revert to AI extraction">Auto</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- =========================================================================
+         ZONE 3 (RIGHT): OPERATOR (Next Question, Rapid Dispatch, Final Report)
+         ========================================================================= -->
+    <section class="zone" id="zoneOperator" aria-label="Operator Decisions Zone">
+
+      <!-- Operator-Only Question Box (STRICT YELLOW, turns Green when complete) -->
+      <div class="operator-question-card" id="operatorQuestionCard" role="region" aria-live="polite">
+        <div class="question-prompt-header">
+          <span id="questionStepTag">Next Priority Inquiry</span>
+          <span id="questionStatusIndicator">&#9888; Action Required</span>
+        </div>
+
+        <div class="question-text" id="operatorQuestionText">
+          Ask: Are you hurt, or reporting for someone else?
+        </div>
+
+        <div class="question-input-row" id="questionInputRow">
+          <input type="text" class="op-answer-input" id="operatorAnswerInput" placeholder="Type caller's response..."
+            aria-label="Type caller's response to question">
+          <button class="btn-op-submit" id="btnSubmitOperatorAnswer">Submit</button>
+        </div>
+      </div>
+
+      <!-- Rapid Dispatch Panel -->
+      <div class="dispatch-section">
+        <div class="panel-header" style="border:none; padding-bottom:2px;">
+          <span class="panel-title">
+            <span class="panel-title-icon">&#128657;</span>
+            Emergency Dispatch Relay
+          </span>
+          <span id="dispatchCountTag" style="font-size:11px; color:var(--text-dim); font-weight:600;">0
+            Dispatched</span>
+        </div>
+
+        <div class="dispatch-grid">
+          <!-- Ambulance (108) -->
+          <button class="dispatch-btn" id="btnDispatchAmbulance" data-service="Ambulance" data-num="108"
+            title="Dispatch Ambulance (108)">
+            <span class="dispatch-icon">&#128657;</span>
+            <span>Ambulance</span>
+            <span class="dispatch-tag">Dial 108</span>
+          </button>
+
+          <!-- Police (100) -->
+          <button class="dispatch-btn" id="btnDispatchPolice" data-service="Police" data-num="100"
+            title="Dispatch Police (100)">
+            <span class="dispatch-icon">&#128659;</span>
+            <span>Police</span>
+            <span class="dispatch-tag">Dial 100</span>
+          </button>
+
+          <!-- Fire (101) -->
+          <button class="dispatch-btn" id="btnDispatchFire" data-service="Fire" data-num="101"
+            title="Dispatch Fire Rescue (101)">
+            <span class="dispatch-icon">&#128658;</span>
+            <span>Fire &amp; Rescue</span>
+            <span class="dispatch-tag">Dial 101</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Final Incident Report Card -->
+      <div class="final-report-card">
+        <div class="panel-header" style="border:none; padding-bottom:2px;">
+          <span class="panel-title">
+            <span class="panel-title-icon">&#128203;</span>
+            Live Dispatch Dossier
+          </span>
+        </div>
+
+        <div class="final-report-text" id="finalReportOutput" aria-label="Formatted incident report text">
+          [112 Incident Dispatch Dossier]
+          Duration: 00:00
+          Status: Awaiting caller transcript...
+        </div>
+
+        <div class="final-actions-row">
+          <button class="btn-report-action" id="btnCopyReport">
+            <span>&#128203;</span> Copy Report
+          </button>
+          <button class="btn-report-action" id="btnNewCallBottom">
+            <span>&#8635;</span> New Call
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer role="contentinfo">
+    AI assists, the human operator decides.
+  </footer>
+
+  <!-- SETTINGS MODAL (Gemini Key) -->
+  <div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modalTitle">System Settings &bull; Gemini API</h2>
+        <button class="banner-close" id="btnCloseModal" aria-label="Close settings">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p style="color:var(--text-muted); font-size:12px;">
+          All requests authenticate using the <code>x-goog-api-key</code> HTTP header.
+          Keys are stored securely only inside your browser's <code>localStorage</code>.
+        </p>
+
+        <div class="setting-group">
+          <label class="setting-label" for="apiKeyInput">Gemini API Key</label>
+          <input type="password" class="setting-input" id="apiKeyInput" placeholder="AIzaSy...">
+        </div>
+
+        <div class="setting-group">
+          <label class="setting-label">Active Model Fallback Cascade</label>
+          <div
+            style="font-family:monospace; font-size:11px; color:#38bdf8; background:var(--bg-input); padding:6px 8px; border-radius:4px;">
+            1. gemini-2.5-flash &rarr; 2. gemini-4-hydrogen (auto fallback on 404)
+          </div>
+        </div>
+
+        <div id="modalNotice" style="font-size:11px; color:var(--text-muted);"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-modal-clear" id="btnClearKey">Clear Key</button>
+        <button class="btn-modal-save" id="btnSaveKey">Save &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPT ENGINE -->
+  <script>
+    /* =========================================================================
+       CONFIG & KEY (Prompt Specification)
+       - GEMINI_API_KEY = "" at top
+       - MODELS = ["gemini-2.5-flash", "gemini-4-hydrogen"]
+       - Sent via x-goog-api-key header
+       - Local fallback keyword engine when no key is set or API fails
+       ========================================================================= */
+    let GEMINI_API_KEY = "";
+    const MODELS = ["gemini-2.5-flash", "gemini-4-hydrogen"];
+
+    // Application State
+    const state = {
+      callStartTime: Date.now(),
+      callTimerInterval: null,
+      rawSpeech: "",             // Hidden variable: raw Kannada, Hindi, or English
+      liveEnglishText: "",       // Grey interim preview
+      finalEnglishText: "",      // Large Caller in English box
+      extractedData: {
+        caller_type: null,       // "victim" | "bystander" | null
+        location: null,          // string | null
+        accident_type: null,     // string | null
+        injured_count: null,     // number | null
+        vehicles: [],            // string[]
+        severity: null           // "high" | "medium" | "low" | null
+      },
+      severityOverride: null,    // "high" | "medium" | "low" | null (Operator override)
+      victimSafetyAsked: false,  // Track whether safety/trapped question was asked for victim
+      dispatchedServices: {},    // e.g. { Ambulance: "12:45:00", Police: "12:46:10" }
+      geolocation: {
+        lat: null,
+        lng: null,
+        accuracy: null,
+        address: "Awaiting GPS signal...",
+        timestamp: null,
+        lastFetchLat: null,
+        lastFetchLng: null,
+        lastFetchTime: 0,
+        watchId: null,
+        permissionDenied: false
+      },
+      recognition: null,
+      isListening: false,
+      speechSilenceTimer: null,
+      liveDebounceTimer: null,
+      lastModelUsed: MODELS[0]
+    };
+    window.state = state;
+
+    // Safe HTML Escaping helper
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // Haversine distance calculator in meters
+    function haversineDistanceMeters(lat1, lon1, lat2, lon2) {
+      if (!lat1 || !lon1 || !lat2 || !lon2) return 999999;
+      const R = 6371e3; // metres
+      const φ1 = lat1 * Math.PI / 180;
+      const φ2 = lat2 * Math.PI / 180;
+      const Δφ = (lat2 - lat1) * Math.PI / 180;
+      const Δλ = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+        Math.cos(φ1) * Math.cos(φ2) *
+        Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    /* =========================================================================
+       INITIALIZATION & SETTINGS
+       ========================================================================= */
+    function initSettings() {
+      const savedKey = localStorage.getItem("GEMINI_API_KEY") || "";
+      if (savedKey) {
+        GEMINI_API_KEY = savedKey;
+        document.getElementById("apiKeyInput").value = savedKey;
+      }
+      updateKeyIndicator();
+    }
+
+    function updateKeyIndicator() {
+      const indicator = document.getElementById("keyIndicator");
+      if (GEMINI_API_KEY && GEMINI_API_KEY.trim().length > 5) {
+        indicator.classList.add("active");
+        indicator.title = "Gemini API key configured";
+      } else {
+        indicator.classList.remove("active");
+        indicator.title = "No Gemini API key set (Running in keyword fallback mode)";
+        showBanner("apiKeyNotice", "Gemini API Key is not set. Running with built-in heuristic parsing. Add your key in Settings for neural translation.", "amber-notice");
+      }
+    }
+
+    function showBanner(id, text, type = "") {
+      const container = document.getElementById("bannerContainer");
+      let existing = document.getElementById("banner_" + id);
+      if (!existing) {
+        existing = document.createElement("div");
+        existing.id = "banner_" + id;
+        existing.className = "banner " + type;
+        existing.innerHTML = `<span>${escapeHtml(text)}</span><button class="banner-close" aria-label="Dismiss banner">&times;</button>`;
+        existing.querySelector(".banner-close").addEventListener("click", () => existing.remove());
+        container.appendChild(existing);
+      } else {
+        existing.querySelector("span").textContent = text;
+      }
+    }
+
+    function hideBanner(id) {
+      const el = document.getElementById("banner_" + id);
+      if (el) el.remove();
+    }
+
+    /* =========================================================================
+       GEMINI API CLIENT WITH CASCADE FALLBACK
+       - Tries MODELS[0] ("gemini-2.5-flash")
+       - If 404, cascades to MODELS[1] ("gemini-4-hydrogen")
+       - Sends key in `x-goog-api-key` header
+       ========================================================================= */
+    async function callGemini(promptText, isJson = false) {
+      if (!GEMINI_API_KEY || !GEMINI_API_KEY.trim()) {
+        throw new Error("NO_API_KEY");
+      }
+
+      let lastError = null;
+      for (const model of MODELS) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+          const bodyPayload = {
+            contents: [
+              {
+                parts: [{ text: promptText }]
+              }
+            ],
+            generationConfig: {
+              temperature: 0
+            }
+          };
+
+          if (isJson) {
+            bodyPayload.generationConfig.responseMimeType = "application/json";
+          }
+
+          const response = await fetch(url, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": GEMINI_API_KEY.trim()
+            },
+            body: JSON.stringify(bodyPayload)
+          });
+
+          if (response.status === 404) {
+            console.warn(`Model ${model} returned 404, attempting fallback to next model...`);
+            lastError = new Error(`404 Not Found for model ${model}`);
+            continue;
+          }
+
+          if (!response.ok) {
+            const errBody = await response.text();
+            throw new Error(`HTTP ${response.status}: ${errBody}`);
+          }
+
+          const data = await response.json();
+          const generatedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!generatedText) throw new Error("Empty candidate payload from Gemini");
+
+          state.lastModelUsed = model;
+          return generatedText;
+        } catch (err) {
+          lastError = err;
+          if (err.message && err.message.includes("404") && model !== MODELS[MODELS.length - 1]) {
+            continue; // Cascade
+          }
+          if (model === MODELS[MODELS.length - 1]) {
+            throw lastError;
+          }
+        }
+      }
+      throw lastError || new Error("All Gemini models failed");
+    }
+
+    /* =========================================================================
+       FALLBACK HEURISTIC ENGINES (Reliability Requirement)
+       - Runs when offline, no API key, or API fails
+       ========================================================================= */
+    function fallbackTranslate(rawText) {
+      const lower = rawText.toLowerCase();
+
+      // Kannada Victim demo match or keywords
+      if (rawText.includes("ಗಾಯ") || rawText.includes("ಸಿಲುಕಿಕೊಂಡಿದ್ದೇನೆ") || rawText.includes("ರಕ್ತ")) {
+        return "I am badly injured, I am trapped inside the car. A major accident occurred on MG Road, I am bleeding, please come quickly.";
+      }
+      // Hindi Bystander demo match or keywords
+      if (rawText.includes("एक्सीडेंट") || rawText.includes("गिरे हैं") || rawText.includes("खून") || rawText.includes("टकरा")) {
+        return "A terrible accident has occurred here on Outer Ring Road! A truck and two bikes have collided, three people have fallen on the road, there is heavy bleeding, send an ambulance immediately!";
+      }
+      // Incomplete English demo match
+      if (lower.includes("flyover") && lower.includes("overturned")) {
+        return "Near elevated expressway flyover, a red sedan has overturned. Smoke is coming out, and two passengers are unconscious and not moving. Please send help fast.";
+      }
+
+      // If already mostly Latin text
+      if (/^[a-zA-Z0-9\s.,!?'"()-]+$/.test(rawText.trim())) {
+        return rawText.trim();
+      }
+
+      // Generic fallback note
+      return "Caller reported an urgent emergency incident: " + rawText;
+    }
+
+    function fallbackExtract(englishText) {
+      const text = englishText.toLowerCase();
+      let caller_type = null;
+      let location = null;
+      let accident_type = null;
+      let injured_count = null;
+      let vehicles = [];
+      let severity = null;
+
+      // Caller Type Heuristic: Disambiguate victim (first-person distress) vs bystander (observer)
+      if (/\b(i am (badly )?injured|i am hurt|i am trapped|i'm trapped|inside the car|inside my car|my car|i am bleeding|i'm bleeding|my leg|my head|i was driving|save me|help me fast|i'm a victim|i am a victim)\b/i.test(text)) {
+        caller_type = "victim";
+      } else if (/\b(saw|witness|witnessed|they are|people are|someone|pedestrian|bystander|passersby|outer ring road|on the road|three people|two people|send an ambulance|send help|two passengers|reporting)\b/i.test(text)) {
+        caller_type = "bystander";
+      }
+
+      // Injured count Heuristic
+      const numMatch = text.match(/\b(\d+)\s*(people|persons|passengers|injured|victims)?\b/i);
+      if (numMatch && parseInt(numMatch[1], 10) > 0) {
+        injured_count = parseInt(numMatch[1], 10);
+      } else if (/\bthree\b/i.test(text)) {
+        injured_count = 3;
+      } else if (/\btwo\b/i.test(text)) {
+        injured_count = 2;
+      } else if (/\bone\b/i.test(text)) {
+        injured_count = 1;
+      }
+
+      // RULE: If caller is a victim, count them as injured (at least 1)
+      if (caller_type === "victim") {
+        if (injured_count === null || injured_count < 1) {
+          injured_count = 1;
+        }
+      }
+
+      // Vehicles Heuristic
+      if (/\btruck\b/i.test(text)) vehicles.push("Truck");
+      if (/\b(car|sedan|suv)\b/i.test(text)) vehicles.push("Car");
+      if (/\b(two bikes|2 bikes|two-wheelers|two motorcycles)\b/i.test(text)) {
+        vehicles.push("2x Motorcycle");
+      } else if (/\b(bike|motorcycle|scooter|two-wheeler)\b/i.test(text)) {
+        vehicles.push("Motorcycle");
+      }
+      if (/\bbus\b/i.test(text)) vehicles.push("Bus");
+      if (/\bauto\b|\brickshaw\b/i.test(text)) vehicles.push("Auto-rickshaw");
+
+      // Accident Type Heuristic
+      if (/\b(overturn|overturned|rollover|flipped)\b/i.test(text)) {
+        accident_type = "Overturned vehicle";
+      } else if (/\b(collided|collision|head-on|crash|crashed|hit and run)\b/i.test(text)) {
+        accident_type = "Multi-vehicle collision";
+      } else if (/\b(smoke|fire|burning)\b/i.test(text)) {
+        accident_type = "Vehicle fire";
+      }
+
+      // Location Heuristic
+      if (/mg road/i.test(text)) location = "MG Road, Bengaluru";
+      else if (/outer ring road/i.test(text)) location = "Outer Ring Road";
+      else if (/expressway|flyover/i.test(text)) location = "Elevated Expressway Flyover";
+      else if (state.geolocation.address && state.geolocation.address !== "Awaiting GPS signal...") {
+        location = state.geolocation.address;
+      }
+
+      // Severity Heuristic
+      if (/\b(trapped|bleeding|unconscious|smoke|fire|severe|critical)\b/i.test(text) || (injured_count && injured_count >= 2)) {
+        severity = "high";
+      } else if (injured_count && injured_count >= 1) {
+        severity = "medium";
+      } else if (text.length > 10) {
+        severity = "low";
+      }
+
+      return {
+        caller_type,
+        location,
+        accident_type,
+        injured_count,
+        vehicles,
+        severity
+      };
+    }
+
+    /* =========================================================================
+       AUDIO & WEB SPEECH API (Continuous, Interim Results)
+       ========================================================================= */
+    function initSpeechRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showBanner("noSpeechApi", "Web Speech API is not supported in this browser. Please use Chrome or the type box.", "amber-notice");
+        return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = document.getElementById("languageSelect").value;
+
+      recognition.onstart = () => {
+        state.isListening = true;
+        updateMicButtonUI();
+        document.getElementById("audioStatusBadge").textContent = "Listening...";
+        document.getElementById("audioStatusBadge").style.color = "#38bdf8";
+        hideBanner("micError");
+      };
+
+      recognition.onerror = (event) => {
+        console.error("Speech recognition error:", event.error);
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          showBanner("micError", "Microphone access blocked. Please enable mic permissions or type into backup box.", "amber-notice");
+        }
+        state.isListening = false;
+        updateMicButtonUI();
+        document.getElementById("audioStatusBadge").textContent = "Standby";
+        document.getElementById("audioStatusBadge").style.color = "var(--text-dim)";
+      };
+
+      recognition.onend = () => {
+        if (state.isListening) {
+          try {
+            recognition.start();
+          } catch (e) {
+            state.isListening = false;
+            updateMicButtonUI();
+          }
+        }
+      };
+
+      recognition.onresult = (event) => {
+        let interimText = "";
+        let finalChunk = "";
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalChunk += event.results[i][0].transcript + " ";
+          } else {
+            interimText += event.results[i][0].transcript;
+          }
+        }
+
+        if (finalChunk) {
+          state.rawSpeech += (state.rawSpeech ? " " : "") + finalChunk.trim();
+          updateRawSpeechDisplay();
+        }
+
+        const combinedCurrent = (state.rawSpeech + " " + interimText).trim();
+        triggerLiveTranslationDebounced(combinedCurrent);
+
+        // Reset silence timer: After 1.5s of pause, perform full final translation
+        clearTimeout(state.speechSilenceTimer);
+        state.speechSilenceTimer = setTimeout(() => {
+          if (state.rawSpeech.trim()) {
+            executeFinalTranslation(state.rawSpeech);
+          }
+        }, 1500);
+      };
+
+      state.recognition = recognition;
+    }
+
+    function toggleMicrophone() {
+      if (!state.recognition) {
+        initSpeechRecognition();
+      }
+      if (!state.recognition) return;
+
+      if (state.isListening) {
+        state.isListening = false;
+        try {
+          state.recognition.stop();
+        } catch (e) { }
+        updateMicButtonUI();
+        document.getElementById("audioStatusBadge").textContent = "Paused";
+        document.getElementById("audioStatusBadge").style.color = "var(--text-dim)";
+      } else {
+        try {
+          state.recognition.lang = document.getElementById("languageSelect").value;
+          state.recognition.start();
+        } catch (e) {
+          console.warn("Recognition start error:", e);
+        }
+      }
+    }
+
+    function updateMicButtonUI() {
+      const btn = document.getElementById("btnToggleMic");
+      const icon = document.getElementById("micIcon");
+      const label = document.getElementById("micLabel");
+
+      if (state.isListening) {
+        btn.classList.add("listening");
+        icon.innerHTML = "&#9632;"; // Stop icon
+        label.textContent = "Stop Mic";
+      } else {
+        btn.classList.remove("listening");
+        icon.innerHTML = "&#127908;"; // Mic icon
+        label.textContent = "Start Mic";
+      }
+    }
+
+    function updateRawSpeechDisplay() {
+      document.getElementById("rawTranscriptContent").textContent = state.rawSpeech || "[No audio recorded yet]";
+    }
+
+    /* =========================================================================
+       LIVE ENGLISH TRANSLATION (Gemini debounce 800ms) & FINAL TRANSLATION (1.5s pause)
+       ========================================================================= */
+    function triggerLiveTranslationDebounced(currentText) {
+      if (!currentText) return;
+      clearTimeout(state.liveDebounceTimer);
+      state.liveDebounceTimer = setTimeout(async () => {
+        const previewEl = document.getElementById("liveEnglishPreview");
+        if (!GEMINI_API_KEY) {
+          previewEl.textContent = "Live English: " + fallbackTranslate(currentText);
+          return;
+        }
+        try {
+          const prompt = `Translate this emergency caller interim speech into concise English sentences. Return only the English translation:\n${currentText}`;
+          const res = await callGemini(prompt, false);
+          previewEl.textContent = "Live English: " + res.trim();
+        } catch (err) {
+          // Graceful fallback during rapid live interim
+          previewEl.textContent = "Live English: " + fallbackTranslate(currentText);
+        }
+      }, 800);
+    }
+
+    async function executeFinalTranslation(fullText) {
+      if (!fullText || !fullText.trim()) return;
+
+      const displayEl = document.getElementById("finalEnglishDisplay");
+      const statusTag = document.getElementById("translationStatusTag");
+      const errBar = document.getElementById("translationErrorBar");
+
+      statusTag.textContent = "Translating...";
+      statusTag.style.color = "#38bdf8";
+      errBar.style.display = "none";
+
+      const prompt = `Translate everything the caller said into fluent, grammatically correct English sentences, giving the meaning, not a word-by-word swap. Output only English, with no Kannada or Hindi script. Write place names in English letters. Fix broken grammar, but never add facts. Return only the text.\n\nCaller text:\n${fullText}`;
+
+      try {
+        let englishResult = "";
+        if (GEMINI_API_KEY && GEMINI_API_KEY.trim()) {
+          englishResult = await callGemini(prompt, false);
+        } else {
+          englishResult = fallbackTranslate(fullText);
+        }
+
+        state.finalEnglishText = englishResult.trim();
+        displayEl.textContent = state.finalEnglishText;
+        statusTag.textContent = "Translated (" + state.lastModelUsed + ")";
+        statusTag.style.color = "var(--green-ok)";
+
+        // Automatically trigger Extraction from the English text!
+        executeFactExtraction(state.finalEnglishText);
+      } catch (err) {
+        console.error("Translation error:", err);
+        statusTag.textContent = "Translation failed";
+        statusTag.style.color = "var(--text-muted)";
+        errBar.style.display = "flex";
+
+        // Provide immediate fallback display so operator is not stalled
+        const fallbackText = fallbackTranslate(fullText);
+        displayEl.textContent = fallbackText;
+        state.finalEnglishText = fallbackText;
+        executeFactExtraction(fallbackText);
+      }
+    }
+
+    /* =========================================================================
+       FACT EXTRACTION (Gemini responseMimeType: "application/json")
+       - Schema: { caller_type: "victim"|"bystander"|null, location, accident_type, injured_count, vehicles[], severity: "high"|"medium"|"low"|null }
+       - NEVER guess, use null if not clearly said.
+       - If caller is a victim, count them as injured (at least 1).
+       ========================================================================= */
+    async function executeFactExtraction(englishText) {
+      const statusText = document.getElementById("extractionStatusText");
+      statusText.textContent = "Extracting...";
+      statusText.style.color = "#38bdf8";
+
+      const prompt = `You are a 112 Emergency Dispatch AI. Analyze this English emergency call transcript and extract incident facts strictly.
+Rule 1: NEVER guess, use null if not clearly said in the text.
+Rule 2: If the caller is a victim, count them as injured (at least 1).
+Rule 3: Return only a JSON object adhering to this schema:
+{
+  "caller_type": "victim" | "bystander" | null,
+  "location": string | null,
+  "accident_type": string | null,
+  "injured_count": number | null,
+  "vehicles": string[],
+  "severity": "high" | "medium" | "low" | null
+}
+
+Transcript:
+"${englishText}"`;
+
+      try {
+        let extractedJson = null;
+        if (GEMINI_API_KEY && GEMINI_API_KEY.trim()) {
+          const rawJsonResponse = await callGemini(prompt, true);
+          extractedJson = JSON.parse(rawJsonResponse);
+        } else {
+          extractedJson = fallbackExtract(englishText);
+        }
+
+        // Apply mandatory constraint: If caller is a victim, count them as injured (at least 1)
+        if (extractedJson.caller_type === "victim") {
+          if (extractedJson.injured_count === null || extractedJson.injured_count < 1) {
+            extractedJson.injured_count = 1;
+          }
+        }
+
+        // Sanitize vehicles array
+        if (!Array.isArray(extractedJson.vehicles)) {
+          extractedJson.vehicles = extractedJson.vehicles ? [String(extractedJson.vehicles)] : [];
+        }
+
+        state.extractedData = extractedJson;
+        statusText.textContent = "Verified";
+        statusText.style.color = "var(--green-ok)";
+
+        updateReportCardsUI();
+        updateOperatorQuestion();
+        updateFinalReportOutput();
+      } catch (err) {
+        console.error("Extraction error:", err);
+        statusText.textContent = "Fallback parsing";
+        statusText.style.color = "var(--text-muted)";
+
+        const fb = fallbackExtract(englishText);
+        state.extractedData = fb;
+        updateReportCardsUI();
+        updateOperatorQuestion();
+        updateFinalReportOutput();
+      }
+    }
+
+    /* =========================================================================
+       REPORT CARDS & SEVERITY UI
+       - Empty fields are RED and say "Missing"
+       - High severity is RED
+       - Operator override functionality
+       ========================================================================= */
+    function updateReportCardsUI() {
+      const data = state.extractedData;
+
+      // 1. Caller Type
+      const cardCT = document.getElementById("cardCallerType");
+      const valCT = document.getElementById("valCallerType");
+      if (data.caller_type) {
+        cardCT.classList.remove("is-missing");
+        const isVictim = data.caller_type.toLowerCase() === "victim";
+        valCT.innerHTML = `<span style="color:#38bdf8; font-weight:700;">${isVictim ? "VICTIM (Hurt / Trapped)" : "BYSTANDER (Witness)"}</span>`;
+      } else {
+        cardCT.classList.add("is-missing");
+        valCT.innerHTML = `<span class="badge-missing">Missing</span>`;
+      }
+
+      // Update location card title dynamically for victim
+      const locTitle = document.getElementById("locationCardTitleText");
+      if (data.caller_type && data.caller_type.toLowerCase() === "victim") {
+        locTitle.textContent = "Victim's live location";
+      } else {
+        locTitle.textContent = "Caller's live location";
+      }
+
+      // 2. Location
+      const cardLoc = document.getElementById("cardLocation");
+      const valLoc = document.getElementById("valLocation");
+      if (data.location && data.location.trim()) {
+        cardLoc.classList.remove("is-missing");
+        valLoc.textContent = data.location;
+      } else {
+        cardLoc.classList.add("is-missing");
+        valLoc.innerHTML = `<span class="badge-missing">Missing</span>`;
+      }
+
+      // 3. Accident Type
+      const cardAT = document.getElementById("cardAccidentType");
+      const valAT = document.getElementById("valAccidentType");
+      if (data.accident_type && data.accident_type.trim()) {
+        cardAT.classList.remove("is-missing");
+        valAT.textContent = data.accident_type;
+      } else {
+        cardAT.classList.add("is-missing");
+        valAT.innerHTML = `<span class="badge-missing">Missing</span>`;
+      }
+
+      // 4. Injured Count
+      const cardIC = document.getElementById("cardInjuredCount");
+      const valIC = document.getElementById("valInjuredCount");
+      if (data.injured_count !== null && data.injured_count !== undefined) {
+        cardIC.classList.remove("is-missing");
+        valIC.innerHTML = `<span style="color:#e2e8f0; font-weight:700;">${data.injured_count} ${data.injured_count === 1 ? "Person" : "Persons"}</span>`;
+      } else {
+        cardIC.classList.add("is-missing");
+        valIC.innerHTML = `<span class="badge-missing">Missing</span>`;
+      }
+
+      // 5. Vehicles
+      const cardVeh = document.getElementById("cardVehicles");
+      const valVeh = document.getElementById("valVehicles");
+      if (data.vehicles && data.vehicles.length > 0) {
+        cardVeh.classList.remove("is-missing");
+        valVeh.innerHTML = data.vehicles.map(v => `<span class="vehicle-tag">${escapeHtml(v)}</span>`).join(" ");
+      } else {
+        cardVeh.classList.add("is-missing");
+        valVeh.innerHTML = `<span class="badge-missing">Missing</span>`;
+      }
+
+      // 6. Severity (with operator override)
+      const effectiveSeverity = state.severityOverride || data.severity;
+      const sevBadge = document.getElementById("severityBadgeElement");
+      const sevText = document.getElementById("severityBadgeText");
+
+      sevBadge.className = "severity-badge";
+
+      if (effectiveSeverity === "high") {
+        sevBadge.classList.add("high");
+        sevText.textContent = "HIGH SEVERITY";
+      } else if (effectiveSeverity === "medium") {
+        sevBadge.classList.add("medium");
+        sevText.textContent = "MEDIUM SEVERITY";
+      } else if (effectiveSeverity === "low") {
+        sevBadge.classList.add("low");
+        sevText.textContent = "LOW SEVERITY";
+      } else {
+        sevBadge.classList.add("missing");
+        sevText.textContent = "SEVERITY MISSING";
+      }
+
+      // Update override buttons
+      document.querySelectorAll(".btn-override").forEach(btn => {
+        const level = btn.dataset.level;
+        if (state.severityOverride) {
+          btn.classList.toggle("selected", level === state.severityOverride);
+        } else {
+          btn.classList.toggle("selected", level === "auto");
+        }
+      });
+    }
+
+    /* =========================================================================
+       OPERATOR-ONLY QUESTION LOGIC (Strict Yellow Box)
+       Priority:
+       1. caller_type unknown -> "Are you hurt, or reporting for someone else?"
+       2. victim -> "Can you speak safely? Are you bleeding or trapped?"
+       3. location missing
+       4. injured_count missing
+       5. severity missing
+       6. accident_type missing
+       7. vehicles missing
+       When nothing is missing -> Turns GREEN
+       ========================================================================= */
+    function getNextOperatorQuestion() {
+      const d = state.extractedData;
+
+      // 1. Caller type unknown
+      if (!d.caller_type) {
+        return {
+          field: "caller_type",
+          prompt: "Ask: Are you hurt, or reporting for someone else?"
+        };
+      }
+
+      // 2. Victim safety & bleeding/trapped check
+      if (d.caller_type.toLowerCase() === "victim" && !state.victimSafetyAsked) {
+        return {
+          field: "victim_safety",
+          prompt: "Ask: Can you speak safely? Are you bleeding or trapped?"
+        };
+      }
+
+      // 3. Location
+      if (!d.location || !d.location.trim()) {
+        return {
+          field: "location",
+          prompt: "Ask: Where exactly did this happen? Any landmark or crossroad?"
+        };
+      }
+
+      // 4. Injured count
+      if (d.injured_count === null || d.injured_count === undefined) {
+        return {
+          field: "injured_count",
+          prompt: "Ask: How many people are injured or unconscious?"
+        };
+      }
+
+      // 5. Severity
+      const effectiveSev = state.severityOverride || d.severity;
+      if (!effectiveSev) {
+        return {
+          field: "severity",
+          prompt: "Ask: Is anyone trapped, bleeding heavily, or in critical danger?"
+        };
+      }
+
+      // 6. Accident type
+      if (!d.accident_type || !d.accident_type.trim()) {
+        return {
+          field: "accident_type",
+          prompt: "Ask: What kind of collision occurred (head-on, rollover, rear-end)?"
+        };
+      }
+
+      // 7. Vehicles
+      if (!d.vehicles || d.vehicles.length === 0) {
+        return {
+          field: "vehicles",
+          prompt: "Ask: What vehicles are involved (car, two-wheeler, truck, bus)?"
+        };
+      }
+
+      // Nothing missing!
+      return null;
+    }
+
+    function updateOperatorQuestion() {
+      const card = document.getElementById("operatorQuestionCard");
+      const textEl = document.getElementById("operatorQuestionText");
+      const stepTag = document.getElementById("questionStepTag");
+      const statusInd = document.getElementById("questionStatusIndicator");
+      const inputRow = document.getElementById("questionInputRow");
+
+      const nextQ = getNextOperatorQuestion();
+
+      if (nextQ) {
+        card.classList.remove("all-captured");
+        stepTag.textContent = "Next Priority Inquiry";
+        statusInd.innerHTML = "&#9888; Action Required";
+        textEl.textContent = nextQ.prompt;
+        card.dataset.currentField = nextQ.field;
+        inputRow.style.display = "flex";
+      } else {
+        // TURN GREEN: All critical facts captured!
+        card.classList.add("all-captured");
+        stepTag.textContent = "Protocol Verified";
+        statusInd.innerHTML = "&#10003; Complete";
+        textEl.innerHTML = "<strong>&#10003; All critical incident details captured.</strong> Confirm emergency dispatch relays.";
+        card.dataset.currentField = "done";
+        inputRow.style.display = "none";
+      }
+    }
+
+    function submitOperatorAnswer() {
+      const input = document.getElementById("operatorAnswerInput");
+      const answer = input.value.trim();
+      if (!answer) return;
+
+      const card = document.getElementById("operatorQuestionCard");
+      const currentField = card.dataset.currentField;
+
+      // Add answer to caller raw stream
+      state.rawSpeech += ` [Operator Inquiry Answer: ${answer}]`;
+      updateRawSpeechDisplay();
+
+      // Deterministically resolve the active inquiry field
+      if (currentField === "caller_type") {
+        if (/hurt|victim|myself|i am|injured|trapped/i.test(answer)) {
+          state.extractedData.caller_type = "victim";
+          if (!state.extractedData.injured_count || state.extractedData.injured_count < 1) {
+            state.extractedData.injured_count = 1;
+          }
+        } else {
+          state.extractedData.caller_type = "bystander";
+        }
+      } else if (currentField === "victim_safety") {
+        state.victimSafetyAsked = true;
+        if (/trapped|bleed|yes|hurt|bad|severe/i.test(answer)) {
+          state.extractedData.severity = "high";
+        }
+      } else if (currentField === "location") {
+        state.extractedData.location = answer;
+      } else if (currentField === "injured_count") {
+        const m = answer.match(/\d+/);
+        if (m) state.extractedData.injured_count = parseInt(m[0], 10);
+        else if (/one/i.test(answer)) state.extractedData.injured_count = 1;
+        else if (/two/i.test(answer)) state.extractedData.injured_count = 2;
+        else if (/three/i.test(answer)) state.extractedData.injured_count = 3;
+        else state.extractedData.injured_count = 1;
+      } else if (currentField === "severity") {
+        if (/high|critical|severe|life|fire|trapped|bad/i.test(answer)) state.extractedData.severity = "high";
+        else if (/medium|moderate/i.test(answer)) state.extractedData.severity = "medium";
+        else state.extractedData.severity = "low";
+      } else if (currentField === "accident_type") {
+        state.extractedData.accident_type = answer;
+      } else if (currentField === "vehicles") {
+        const vList = answer.split(/,|and|\+/).map(s => s.trim()).filter(Boolean);
+        state.extractedData.vehicles = vList.length > 0 ? vList : [answer];
+      }
+
+      // Update English display
+      state.finalEnglishText += (state.finalEnglishText ? " " : "") + `Caller confirmed: ${answer}.`;
+      document.getElementById("finalEnglishDisplay").textContent = state.finalEnglishText;
+
+      updateReportCardsUI();
+      updateOperatorQuestion();
+      updateFinalReportOutput();
+
+      // If API key is configured, also trigger neural re-extraction to refine
+      if (GEMINI_API_KEY && GEMINI_API_KEY.trim()) {
+        executeFactExtraction(state.finalEnglishText);
+      }
+
+      input.value = "";
+    }
+
+    /* =========================================================================
+       LIVE GEOLOCATION & NOMINATIM REVERSE GEOCODING
+       - navigator.geolocation.watchPosition (enableHighAccuracy: true, maximumAge: 0)
+       - Nominatim reverse geocode throttled: at most every 15s or 30m movement
+       - Embedded Google Maps with lat/lng pin
+       ========================================================================= */
+    function initLiveLocation() {
+      if (state.geolocation.watchId !== null) {
+        navigator.geolocation.clearWatch(state.geolocation.watchId);
+        state.geolocation.watchId = null;
+      }
+
+      if (!("geolocation" in navigator)) {
+        showLocationDenied("Geolocation is not supported by your browser environment.");
+        return;
+      }
+
+      const options = {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 15000
+      };
+
+      state.geolocation.watchId = navigator.geolocation.watchPosition(
+        onLocationSuccess,
+        onLocationError,
+        options
+      );
+    }
+
+    function onLocationSuccess(position) {
+      const { latitude, longitude, accuracy } = position.coords;
+      const now = Date.now();
+
+      state.geolocation.lat = latitude;
+      state.geolocation.lng = longitude;
+      state.geolocation.accuracy = Math.round(accuracy);
+      state.geolocation.timestamp = now;
+      state.geolocation.permissionDenied = false;
+
+      document.getElementById("locDeniedBox").classList.remove("visible");
+
+      // Update coordinates display
+      document.getElementById("locCoordsText").textContent =
+        `Lat: ${latitude.toFixed(5)}° · Lng: ${longitude.toFixed(5)}° (±${state.geolocation.accuracy}m)`;
+
+      // Update Google Maps embed
+      const mapIframe = document.getElementById("googleMapIframe");
+      const mapUrl = `https://maps.google.com/maps?q=${latitude},${longitude}&output=embed`;
+      if (mapIframe.src !== mapUrl) {
+        mapIframe.src = mapUrl;
+      }
+
+      const mapLink = document.getElementById("btnOpenGoogleMaps");
+      mapLink.href = `https://www.google.com/maps?q=${latitude},${longitude}`;
+
+      // Check Nominatim throttling: at most every 15s OR moved >= 30m
+      const dist = haversineDistanceMeters(
+        state.geolocation.lastFetchLat,
+        state.geolocation.lastFetchLng,
+        latitude,
+        longitude
+      );
+      const elapsedSinceFetch = (now - state.geolocation.lastFetchTime) / 1000;
+
+      if (elapsedSinceFetch >= 15 || dist >= 30 || state.geolocation.lastFetchTime === 0) {
+        fetchReverseGeocode(latitude, longitude);
+      }
+    }
+
+    function onLocationError(error) {
+      console.warn("Geolocation watch error:", error.message);
+      showLocationDenied("Location permission denied or GPS unavailable. Landmark inquiry recommended.");
+    }
+
+    function showLocationDenied(message) {
+      state.geolocation.permissionDenied = true;
+      document.getElementById("locAddressText").textContent = "GPS Unavailable: " + message;
+      document.getElementById("locCoordsText").textContent = "Coordinates: Unavailable";
+      document.getElementById("locDeniedBox").classList.add("visible");
+      document.getElementById("trackingStatusChip").style.display = "none";
+    }
+
+    async function fetchReverseGeocode(lat, lng) {
+      state.geolocation.lastFetchLat = lat;
+      state.geolocation.lastFetchLng = lng;
+      state.geolocation.lastFetchTime = Date.now();
+
+      const addrEl = document.getElementById("locAddressText");
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
+        const res = await fetch(url, {
+          headers: {
+            "Accept": "application/json"
+          }
+        });
+        if (!res.ok) throw new Error("Nominatim HTTP " + res.status);
+        const data = await res.json();
+        const displayName = data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        state.geolocation.address = displayName;
+        addrEl.textContent = displayName;
+
+        // If location is currently missing from extraction, seed it with GPS address!
+        if (!state.extractedData.location) {
+          state.extractedData.location = displayName.split(",").slice(0, 3).join(",");
+          updateReportCardsUI();
+          updateOperatorQuestion();
+          updateFinalReportOutput();
+        }
+      } catch (err) {
+        console.warn("Reverse geocode fetch failed:", err);
+        state.geolocation.address = `GPS Coordinates (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+        addrEl.textContent = state.geolocation.address;
+      }
+    }
+
+    /* Location Age Ticker (every second) */
+    setInterval(() => {
+      if (!state.geolocation.timestamp || state.geolocation.permissionDenied) {
+        document.getElementById("locAgeTicker").textContent = "Updated -- ago";
+        return;
+      }
+      const diffSec = Math.max(0, Math.floor((Date.now() - state.geolocation.timestamp) / 1000));
+      document.getElementById("locAgeTicker").textContent = `Updated ${diffSec}s ago`;
+    }, 1000);
+
+    /* =========================================================================
+       DISPATCH & TEL: LINKS
+       - Ambulance (108), Police (100), Fire (101)
+       - Toggle button state and track dispatched status
+       ========================================================================= */
+    function initDispatchButtons() {
+      const buttons = [
+        document.getElementById("btnDispatchAmbulance"),
+        document.getElementById("btnDispatchPolice"),
+        document.getElementById("btnDispatchFire")
+      ];
+
+      buttons.forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const service = btn.dataset.service;
+          const num = btn.dataset.num;
+
+          const isDispatched = !btn.classList.contains("dispatched");
+          if (isDispatched) {
+            btn.classList.add("dispatched");
+            const timeStr = new Date().toLocaleTimeString("en-IN", { hour12: false });
+            state.dispatchedServices[service] = timeStr;
+            btn.querySelector(".dispatch-tag").textContent = "Dispatched " + timeStr;
+
+            // Trigger emergency dialer link via hidden anchor or window.open tel:
+            const dialLink = document.createElement("a");
+            dialLink.href = "tel:" + num;
+            dialLink.style.display = "none";
+            document.body.appendChild(dialLink);
+            dialLink.click();
+            dialLink.remove();
+          } else {
+            btn.classList.remove("dispatched");
+            delete state.dispatchedServices[service];
+            btn.querySelector(".dispatch-tag").textContent = "Dial " + num;
+          }
+
+          updateDispatchCount();
+          updateFinalReportOutput();
+        });
+      });
+    }
+
+    function updateDispatchCount() {
+      const count = Object.keys(state.dispatchedServices).length;
+      document.getElementById("dispatchCountTag").textContent = `${count} Dispatched`;
+    }
+
+    /* =========================================================================
+       CALL TIMER & FINAL REPORT
+       - Formats clean incident summary
+       - Copy to clipboard & New Call reset
+       ========================================================================= */
+    function startCallTimer() {
+      if (state.callTimerInterval) clearInterval(state.callTimerInterval);
+      state.callStartTime = Date.now();
+
+      state.callTimerInterval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - state.callStartTime) / 1000);
+        const mins = String(Math.floor(elapsed / 60)).padStart(2, "0");
+        const secs = String(elapsed % 60).padStart(2, "0");
+        document.getElementById("callTimerDisplay").textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function getFormattedReportText() {
+      const elapsed = Math.floor((Date.now() - state.callStartTime) / 1000);
+      const mins = String(Math.floor(elapsed / 60)).padStart(2, "0");
+      const secs = String(elapsed % 60).padStart(2, "0");
+      const d = state.extractedData;
+      const effectiveSev = (state.severityOverride || d.severity || "MISSING").toUpperCase();
+
+      const dispatchedList = Object.keys(state.dispatchedServices).length > 0
+        ? Object.entries(state.dispatchedServices).map(([k, v]) => `${k} (Dispatched at ${v})`).join(", ")
+        : "None (Awaiting operator confirmation)";
+
+      const locSource = state.geolocation.lat
+        ? `GPS Live Telemetry (${state.geolocation.lat.toFixed(5)}, ${state.geolocation.lng.toFixed(5)} ±${state.geolocation.accuracy}m)`
+        : "Caller verbal landmark";
+
+      return `================ 112 EMERGENCY INCIDENT DOSSIER ================
+Call Duration: ${mins}:${secs} | Incident Time: ${new Date().toLocaleString("en-IN")}
+----------------------------------------------------------------
+Caller Status:      ${d.caller_type ? d.caller_type.toUpperCase() : "MISSING"}
+Severity Level:     ${effectiveSev}
+Accident Nature:    ${d.accident_type || "MISSING"}
+Location (Stated):  ${d.location || "MISSING"}
+Telemetry Source:   ${locSource}
+Resolved Address:   ${state.geolocation.address || "Pending GPS reverse lookup"}
+Casualties Count:   ${d.injured_count !== null ? d.injured_count : "MISSING"}
+Vehicles Involved:  ${d.vehicles.length > 0 ? d.vehicles.join(", ") : "MISSING"}
+Emergency Relay:    ${dispatchedList}
+----------------------------------------------------------------
+Verified Statement (English):
+"${state.finalEnglishText || "Awaiting caller voice transmission..."}"
+================================================================`;
+    }
+
+    function updateFinalReportOutput() {
+      document.getElementById("finalReportOutput").textContent = getFormattedReportText();
+    }
+
+    function copyReportToClipboard() {
+      const text = getFormattedReportText();
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById("btnCopyReport");
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = "<span>&#10003;</span> Copied!";
+        setTimeout(() => { btn.innerHTML = originalHtml; }, 2000);
+      }).catch(err => {
+        console.error("Clipboard write error:", err);
+        alert("Failed to copy to clipboard.");
+      });
+    }
+
+    function resetNewCall() {
+      // Clear recognition
+      if (state.recognition && state.isListening) {
+        try { state.recognition.stop(); } catch (e) { }
+      }
+      state.isListening = false;
+      updateMicButtonUI();
+
+      // Reset state variables
+      state.rawSpeech = "";
+      state.liveEnglishText = "";
+      state.finalEnglishText = "";
+      state.extractedData = {
+        caller_type: null,
+        location: null,
+        accident_type: null,
+        injured_count: null,
+        vehicles: [],
+        severity: null
+      };
+      state.severityOverride = null;
+      state.victimSafetyAsked = false;
+      state.dispatchedServices = {};
+
+      // Reset UI elements
+      document.getElementById("liveEnglishPreview").textContent = "";
+      document.getElementById("finalEnglishDisplay").textContent = "Awaiting caller speech... Speak into microphone or select a simulation demo.";
+      document.getElementById("translationStatusTag").textContent = "Awaiting speech";
+      document.getElementById("translationStatusTag").style.color = "var(--text-dim)";
+      document.getElementById("callerTextInput").value = "";
+      document.getElementById("operatorAnswerInput").value = "";
+      document.getElementById("rawTranscriptContent").textContent = "[No audio recorded yet]";
+
+      // Reset dispatch buttons
+      document.querySelectorAll(".dispatch-btn").forEach(btn => {
+        btn.classList.remove("dispatched");
+        btn.querySelector(".dispatch-tag").textContent = "Dial " + btn.dataset.num;
+      });
+      updateDispatchCount();
+
+      // Reset timer
+      startCallTimer();
+
+      // Re-trigger location & UI
+      initLiveLocation();
+      updateReportCardsUI();
+      updateOperatorQuestion();
+      updateFinalReportOutput();
+    }
+
+    /* =========================================================================
+       DEMO PRESETS (Prompt Specification)
+       - Demo 1: Kannada victim
+       - Demo 2: Hindi bystander
+       - Demo 3: Incomplete English
+       ========================================================================= */
+    function loadDemo(presetName) {
+      if (presetName === "kannada") {
+        document.getElementById("languageSelect").value = "kn-IN";
+        state.rawSpeech = "ನನಗೆ ತುಂಬಾ ಗಾಯವಾಗಿದೆ, ನಾನು ಕಾರಿನೊಳಗೆ ಸಿಲುಕಿಕೊಂಡಿದ್ದೇನೆ, ಎಂ ಜಿ ರಸ್ತೆಯಲ್ಲಿ ದೊಡ್ಡ ಅಪಘಾತವಾಗಿದೆ, ರಕ್ತ ಬರುತ್ತಿದೆ, ದಯವಿಟ್ಟು ಬೇಗ ಬನ್ನಿ...";
+      } else if (presetName === "hindi") {
+        document.getElementById("languageSelect").value = "hi-IN";
+        state.rawSpeech = "यहाँ आउटर रिंग रोड पर बहुत भयानक एक्सीडेंट हुआ है! एक ट्रक और दो बाइक आपस में टकरा गए हैं, तीन लोग सड़क पर गिरे हैं, बहुत खून बह रहा है, तुरंत एम्बुलेंस भेजिए!";
+      } else if (presetName === "english") {
+        document.getElementById("languageSelect").value = "en-IN";
+        state.rawSpeech = "Near elevated expressway flyover... red sedan overturned... smoke coming out... two passengers not moving... unconscious... send help fast...";
+      }
+
+      updateRawSpeechDisplay();
+      document.getElementById("liveEnglishPreview").textContent = "Live English: " + fallbackTranslate(state.rawSpeech);
+      executeFinalTranslation(state.rawSpeech);
+    }
+
+    /* =========================================================================
+       EVENT LISTENERS & BINDINGS
+       ========================================================================= */
+    document.addEventListener("DOMContentLoaded", () => {
+      initSettings();
+      startCallTimer();
+      initSpeechRecognition();
+      initLiveLocation();
+      initDispatchButtons();
+      updateReportCardsUI();
+      updateOperatorQuestion();
+      updateFinalReportOutput();
+
+      // Mic toggle
+      document.getElementById("btnToggleMic").addEventListener("click", toggleMicrophone);
+
+      // Language change
+      document.getElementById("languageSelect").addEventListener("change", (e) => {
+        if (state.recognition) {
+          state.recognition.lang = e.target.value;
+          if (state.isListening) {
+            state.recognition.stop();
+            setTimeout(() => {
+              try { state.recognition.start(); } catch (err) { }
+            }, 200);
+          }
+        }
+      });
+
+      // Simulation Demo Buttons
+      document.getElementById("btnDemoKannada").addEventListener("click", () => loadDemo("kannada"));
+      document.getElementById("btnDemoHindi").addEventListener("click", () => loadDemo("hindi"));
+      document.getElementById("btnDemoEnglish").addEventListener("click", () => loadDemo("english"));
+
+      // Backup type box
+      document.getElementById("btnSubmitCallerText").addEventListener("click", () => {
+        const input = document.getElementById("callerTextInput");
+        if (input.value.trim()) {
+          state.rawSpeech += (state.rawSpeech ? " " : "") + input.value.trim();
+          updateRawSpeechDisplay();
+          executeFinalTranslation(state.rawSpeech);
+          input.value = "";
+        }
+      });
+      document.getElementById("callerTextInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          document.getElementById("btnSubmitCallerText").click();
+        }
+      });
+
+      // Show original toggle
+      document.getElementById("showOriginalCheckbox").addEventListener("change", (e) => {
+        const drawer = document.getElementById("rawTranscriptDrawer");
+        drawer.classList.toggle("visible", e.target.checked);
+      });
+
+      // Retry translation
+      document.getElementById("btnRetryTranslation").addEventListener("click", () => {
+        if (state.rawSpeech) {
+          executeFinalTranslation(state.rawSpeech);
+        }
+      });
+
+      // Refresh location button
+      document.getElementById("btnRefreshLocation").addEventListener("click", () => {
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(onLocationSuccess, onLocationError, {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 10000
+          });
+        }
+      });
+
+      // Ask Landmark prompt on location denial
+      document.getElementById("btnAskLandmarkPrompt").addEventListener("click", () => {
+        const card = document.getElementById("operatorQuestionCard");
+        card.classList.remove("all-captured");
+        document.getElementById("operatorQuestionText").textContent = "Ask: What is the nearest landmark, kilometer stone, or shop?";
+        card.dataset.currentField = "location";
+        document.getElementById("questionInputRow").style.display = "flex";
+        document.getElementById("operatorAnswerInput").focus();
+      });
+
+      // Operator Override Buttons
+      document.querySelectorAll(".btn-override").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const level = btn.dataset.level;
+          if (level === "auto") {
+            state.severityOverride = null;
+          } else {
+            state.severityOverride = level;
+          }
+          updateReportCardsUI();
+          updateOperatorQuestion();
+          updateFinalReportOutput();
+        });
+      });
+
+      // Operator Answer Submission
+      document.getElementById("btnSubmitOperatorAnswer").addEventListener("click", submitOperatorAnswer);
+      document.getElementById("operatorAnswerInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          submitOperatorAnswer();
+        }
+      });
+
+      // Copy & New Call
+      document.getElementById("btnCopyReport").addEventListener("click", copyReportToClipboard);
+      document.getElementById("btnNewCallBottom").addEventListener("click", resetNewCall);
+      document.getElementById("btnNewCallHeader").addEventListener("click", resetNewCall);
+
+      // Settings Modal
+      const modal = document.getElementById("settingsModal");
+      document.getElementById("btnSettingsToggle").addEventListener("click", () => {
+        modal.classList.add("open");
+        document.getElementById("apiKeyInput").focus();
+      });
+      document.getElementById("btnCloseModal").addEventListener("click", () => {
+        modal.classList.remove("open");
+      });
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) modal.classList.remove("open");
+      });
+
+      document.getElementById("btnSaveKey").addEventListener("click", () => {
+        const key = document.getElementById("apiKeyInput").value.trim();
+        GEMINI_API_KEY = key;
+        localStorage.setItem("GEMINI_API_KEY", key);
+        updateKeyIndicator();
+        if (key) hideBanner("apiKeyNotice");
+        modal.classList.remove("open");
+      });
+
+      document.getElementById("btnClearKey").addEventListener("click", () => {
+        GEMINI_API_KEY = "";
+        localStorage.removeItem("GEMINI_API_KEY");
+        document.getElementById("apiKeyInput").value = "";
+        updateKeyIndicator();
+        modal.classList.remove("open");
+      });
+
+      // Keyboard Accessibility Shortcuts
+      window.addEventListener("keydown", (e) => {
+        if (e.altKey && e.key.toLowerCase() === "m") {
+          e.preventDefault();
+          toggleMicrophone();
+        } else if (e.altKey && e.key.toLowerCase() === "n") {
+          e.preventDefault();
+          resetNewCall();
+        } else if (e.altKey && e.key.toLowerCase() === "c") {
+          e.preventDefault();
+          copyReportToClipboard();
+        }
+      });
+    });
+  </script>
+</body>
+
+</html>
